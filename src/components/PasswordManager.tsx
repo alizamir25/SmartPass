@@ -1,25 +1,25 @@
 import React, { useState, useEffect } from 'react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
 import { Card } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
-import { Search, Copy, Eye, EyeOff, Trash2, Check, Globe } from 'lucide-react';
+import { CategoryBadge } from '@/components/ui/category-selector';
+import { Search, Copy, Eye, EyeOff, Trash2, Check, Globe, Filter, X } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
-
-interface SavedPassword {
-  id: string;
-  website: string;
-  username: string;
-  password: string;
-  createdAt: string;
-}
+import { useCategories } from '@/hooks/useCategories';
+import { SavedPassword } from '@/types/password';
 
 const PasswordManager = () => {
   const [passwords, setPasswords] = useState<SavedPassword[]>([]);
   const [searchTerm, setSearchTerm] = useState('');
+  const [selectedCategories, setSelectedCategories] = useState<string[]>([]);
+  const [selectedTags, setSelectedTags] = useState<string[]>([]);
   const [visiblePasswords, setVisiblePasswords] = useState<Set<string>>(new Set());
   const [copiedPasswords, setCopiedPasswords] = useState<Set<string>>(new Set());
+  const [showFilters, setShowFilters] = useState(false);
   const { toast } = useToast();
+  const { categories } = useCategories();
 
   useEffect(() => {
     const loadPasswords = () => {
@@ -31,11 +31,22 @@ const PasswordManager = () => {
     loadPasswords();
   }, []);
 
-  const filteredPasswords = passwords.filter(
-    (password) =>
-      password.website.toLowerCase().includes(searchTerm.toLowerCase()) ||
-      password.username.toLowerCase().includes(searchTerm.toLowerCase())
-  );
+  const filteredPasswords = passwords.filter((password) => {
+    // Text search
+    const matchesSearch = password.website.toLowerCase().includes(searchTerm.toLowerCase()) ||
+      password.username.toLowerCase().includes(searchTerm.toLowerCase()) ||
+      (password.tags || []).some(tag => tag.toLowerCase().includes(searchTerm.toLowerCase()));
+
+    // Category filter
+    const matchesCategory = selectedCategories.length === 0 || 
+      selectedCategories.includes(password.category || 'others');
+
+    // Tag filter
+    const matchesTags = selectedTags.length === 0 ||
+      selectedTags.some(tag => (password.tags || []).includes(tag));
+
+    return matchesSearch && matchesCategory && matchesTags;
+  });
 
   const togglePasswordVisibility = (id: string) => {
     const newVisiblePasswords = new Set(visiblePasswords);
@@ -95,6 +106,33 @@ const PasswordManager = () => {
     });
   };
 
+  // Get all unique tags from passwords
+  const allTags = Array.from(
+    new Set(passwords.flatMap(p => p.tags || []))
+  ).sort();
+
+  const toggleCategoryFilter = (categoryId: string) => {
+    setSelectedCategories(prev => 
+      prev.includes(categoryId) 
+        ? prev.filter(c => c !== categoryId)
+        : [...prev, categoryId]
+    );
+  };
+
+  const toggleTagFilter = (tag: string) => {
+    setSelectedTags(prev => 
+      prev.includes(tag) 
+        ? prev.filter(t => t !== tag)
+        : [...prev, tag]
+    );
+  };
+
+  const clearFilters = () => {
+    setSelectedCategories([]);
+    setSelectedTags([]);
+    setSearchTerm('');
+  };
+
   const getFaviconUrl = (website: string) => {
     const domain = website.replace(/^https?:\/\//, '').replace(/^www\./, '').split('/')[0];
     return `https://www.google.com/s2/favicons?domain=${domain}&sz=32`;
@@ -102,15 +140,103 @@ const PasswordManager = () => {
 
   return (
     <div className="space-y-4 animate-fade-in">
-      {/* Search Bar */}
-      <div className="relative">
-        <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 w-4 h-4 text-muted-foreground" />
-        <Input
-          placeholder="Search passwords..."
-          value={searchTerm}
-          onChange={(e) => setSearchTerm(e.target.value)}
-          className="pl-10 bg-card/50 border-border/50"
-        />
+      {/* Search and Filter Bar */}
+      <div className="space-y-3">
+        <div className="flex gap-2">
+          <div className="relative flex-1">
+            <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 w-4 h-4 text-muted-foreground" />
+            <Input
+              placeholder="Search passwords, tags..."
+              value={searchTerm}
+              onChange={(e) => setSearchTerm(e.target.value)}
+              className="pl-10 bg-card/50 border-border/50"
+            />
+          </div>
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={() => setShowFilters(!showFilters)}
+            className={`flex items-center gap-2 ${showFilters ? 'bg-primary/10 text-primary' : ''}`}
+          >
+            <Filter className="w-4 h-4" />
+            Filters
+            {(selectedCategories.length > 0 || selectedTags.length > 0) && (
+              <Badge variant="secondary" className="text-xs px-1.5 py-0.5">
+                {selectedCategories.length + selectedTags.length}
+              </Badge>
+            )}
+          </Button>
+        </div>
+
+        {/* Filter Panel */}
+        {showFilters && (
+          <Card className="p-4 bg-card/80 backdrop-blur-sm animate-fade-in">
+            <div className="space-y-3">
+              {/* Category Filters */}
+              <div>
+                <Label className="text-sm font-medium mb-2 block">Categories</Label>
+                <div className="flex flex-wrap gap-2">
+                  {categories.map((category) => (
+                    <Button
+                      key={category.id}
+                      variant="outline"
+                      size="sm"
+                      onClick={() => toggleCategoryFilter(category.id)}
+                      className={`flex items-center gap-2 transition-smooth ${
+                        selectedCategories.includes(category.id) 
+                          ? 'bg-primary/20 text-primary border-primary/50' 
+                          : 'hover:bg-muted/50'
+                      }`}
+                    >
+                      <div 
+                        className="w-2 h-2 rounded-full" 
+                        style={{ backgroundColor: category.color }}
+                      />
+                      {category.name}
+                    </Button>
+                  ))}
+                </div>
+              </div>
+
+              {/* Tag Filters */}
+              {allTags.length > 0 && (
+                <div>
+                  <Label className="text-sm font-medium mb-2 block">Tags</Label>
+                  <div className="flex flex-wrap gap-2">
+                    {allTags.map((tag) => (
+                      <Button
+                        key={tag}
+                        variant="outline"
+                        size="sm"
+                        onClick={() => toggleTagFilter(tag)}
+                        className={`transition-smooth ${
+                          selectedTags.includes(tag) 
+                            ? 'bg-primary/20 text-primary border-primary/50' 
+                            : 'hover:bg-muted/50'
+                        }`}
+                      >
+                        #{tag}
+                      </Button>
+                    ))}
+                  </div>
+                </div>
+              )}
+
+              {/* Clear Filters */}
+              {(selectedCategories.length > 0 || selectedTags.length > 0 || searchTerm) && (
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  onClick={clearFilters}
+                  className="text-muted-foreground hover:text-foreground"
+                >
+                  <X className="w-4 h-4 mr-1" />
+                  Clear all filters
+                </Button>
+              )}
+            </div>
+          </Card>
+        )}
       </div>
 
       {/* Password List */}
@@ -154,18 +280,40 @@ const PasswordManager = () => {
                           e.currentTarget.style.display = 'none';
                         }}
                       />
-                      <h3 className="font-semibold text-sm truncate">
+                      <h3 className="font-semibold text-sm truncate flex-1">
                         {savedPassword.website}
                       </h3>
-                      <Badge variant="outline" className="text-xs">
-                        {formatDate(savedPassword.createdAt)}
-                      </Badge>
+                      <div className="flex items-center gap-1">
+                        <CategoryBadge 
+                          category={categories.find(c => c.id === savedPassword.category) || categories.find(c => c.id === 'others')!}
+                          size="sm"
+                        />
+                        <Badge variant="outline" className="text-xs">
+                          {formatDate(savedPassword.createdAt)}
+                        </Badge>
+                      </div>
                     </div>
                     
                     {savedPassword.username && (
                       <p className="text-xs text-muted-foreground mb-1 truncate">
                         {savedPassword.username}
                       </p>
+                    )}
+
+                    {/* Tags */}
+                    {savedPassword.tags && savedPassword.tags.length > 0 && (
+                      <div className="flex flex-wrap gap-1 mb-2">
+                        {savedPassword.tags.map((tag) => (
+                          <Badge
+                            key={tag}
+                            variant="secondary" 
+                            className="text-xs px-1.5 py-0.5 bg-primary/10 text-primary hover:bg-primary/20 cursor-pointer transition-smooth"
+                            onClick={() => toggleTagFilter(tag)}
+                          >
+                            #{tag}
+                          </Badge>
+                        ))}
+                      </div>
                     )}
                     
                     <div className="flex items-center gap-2">

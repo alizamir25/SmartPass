@@ -5,8 +5,13 @@ import { Label } from '@/components/ui/label';
 import { Switch } from '@/components/ui/switch';
 import { Slider } from '@/components/ui/slider';
 import { Card } from '@/components/ui/card';
+import { CategorySelector } from '@/components/ui/category-selector';
+import { TagInput } from '@/components/ui/tag-input';
 import { Copy, RefreshCw, Save, Check } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
+import { useCategories } from '@/hooks/useCategories';
+import { useTags } from '@/hooks/useTags';
+import { SavedPassword } from '@/types/password';
 
 interface PasswordOptions {
   length: number;
@@ -25,9 +30,13 @@ const PasswordGenerator = () => {
   });
   const [website, setWebsite] = useState('');
   const [username, setUsername] = useState('');
+  const [selectedCategory, setSelectedCategory] = useState('others');
+  const [tags, setTags] = useState<string[]>([]);
   const [copied, setCopied] = useState(false);
   const [saved, setSaved] = useState(false);
   const { toast } = useToast();
+  const { categories } = useCategories();
+  const { getSuggestions } = useTags();
 
   const generatePassword = useCallback(() => {
     const lowercase = 'abcdefghijklmnopqrstuvwxyz';
@@ -80,11 +89,13 @@ const PasswordGenerator = () => {
     }
 
     const savedPasswords = JSON.parse(localStorage.getItem('smartpass-passwords') || '[]');
-    const newPassword = {
+    const newPassword: SavedPassword = {
       id: Date.now().toString(),
       website: website.trim(),
       username: username.trim() || '',
       password,
+      category: selectedCategory,
+      tags: tags,
       createdAt: new Date().toISOString(),
     };
 
@@ -100,6 +111,8 @@ const PasswordGenerator = () => {
     // Reset form
     setWebsite('');
     setUsername('');
+    setTags([]);
+    setSelectedCategory('others');
     setTimeout(() => setSaved(false), 2000);
   };
 
@@ -233,6 +246,27 @@ const PasswordGenerator = () => {
               placeholder="your.email@example.com"
               value={username}
               onChange={(e) => setUsername(e.target.value)}
+              className="mt-1"
+            />
+          </div>
+
+          <div>
+            <Label className="text-sm">Category</Label>
+            <CategorySelector
+              categories={categories}
+              selectedCategory={selectedCategory}
+              onCategoryChange={setSelectedCategory}
+              className="mt-1"
+            />
+          </div>
+
+          <div>
+            <Label className="text-sm">Tags</Label>
+            <TagInput
+              tags={tags}
+              onTagsChange={setTags}
+              suggestions={getSuggestions('')}
+              placeholder="Add tags (e.g., #personal #work)"
               className="mt-1"
             />
           </div>

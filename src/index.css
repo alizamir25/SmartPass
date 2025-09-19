@@ -172,4 +172,18 @@
   .password-reveal {
     @apply transition-smooth;
   }
+
+  /* Category and tag animations */
+  .category-badge {
+    @apply transition-smooth hover:scale-105;
+  }
+
+  .tag-chip {
+    @apply transition-smooth hover:scale-105 animate-fade-in;
+  }
+
+  /* Filter panel animations */
+  .filter-panel {
+    @apply animate-fade-in;
+  }
 }
