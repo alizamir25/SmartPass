@@ -55,6 +55,9 @@
     /* Animation variables */
     --transition-smooth: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
     --transition-bounce: all 0.4s cubic-bezier(0.68, -0.55, 0.265, 1.55);
+    
+    /* Theme transition timing */
+    --theme-transition: background-color 0.3s ease, color 0.3s ease, border-color 0.3s ease;
 
     --sidebar-background: 0 0% 98%;
 
@@ -185,5 +188,23 @@
   /* Filter panel animations */
   .filter-panel {
     @apply animate-fade-in;
+  }
+
+  /* Theme transition utilities */
+  .theme-transition {
+    transition: var(--theme-transition);
+  }
+
+  .theme-transition * {
+    transition: var(--theme-transition), box-shadow 0.3s ease;
+  }
+
+  /* Color picker utilities */
+  input[type="color"] {
+    @apply cursor-pointer transition-smooth;
+  }
+
+  input[type="color"]:hover {
+    @apply scale-110 shadow-glow;
   }
 }

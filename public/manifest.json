@@ -6,7 +6,26 @@
   
   "permissions": [
     "storage",
-    "activeTab"
+    "activeTab",
+    "scripting",
+    "contextMenus"
+  ],
+
+  "host_permissions": [
+    "<all_urls>"
+  ],
+
+  "content_scripts": [
+    {
+      "matches": ["<all_urls>"],
+      "js": ["content-scripts/form-detector.js", "content-scripts/autofill.js"],
+      "run_at": "document_idle",
+      "exclude_matches": [
+        "*://chrome://*",
+        "*://chrome-extension://*",
+        "*://moz-extension://*"
+      ]
+    }
   ],
   
   "action": {
